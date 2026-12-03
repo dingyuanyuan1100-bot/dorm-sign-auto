@@ -5,7 +5,16 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.cors import CORSMiddleware
 from app.api.common import register_exception_handlers
-from app.api.v1 import admin_feedback, auth, dorm_account, feedback, location, log, schedule
+from app.api.v1 import (
+    admin_feedback,
+    auth,
+    dorm_account,
+    feedback,
+    location,
+    log,
+    pay,
+    schedule,
+)
 from app.core.config import BASE_DIR, settings
 from app.db.base import Base
 from app.db.session import engine, init_db
@@ -67,6 +76,7 @@ app.include_router(schedule.router)
 app.include_router(log.router)
 app.include_router(feedback.router)
 app.include_router(admin_feedback.router)
+app.include_router(pay.router)
 
 # 首页路由
 app.mount("/", StaticFiles(directory=BASE_DIR / "app" / "static", html=True), name="static")

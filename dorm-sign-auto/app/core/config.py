@@ -74,6 +74,37 @@ class Settings(BaseSettings):
     # 到点后的错峰窗口（秒）：任务按 id+日期 取固定偏移，避免整点集中打上游
     SCHEDULER_JITTER_SECONDS: int = 90
 
+    # 支付（易支付 V2，文档：https://www.ezfp.cn/doc/index.html）
+    # 商户私钥只读环境变量；绝不可写入代码仓库或打进客户端
+    EZFP_ENABLED: bool = False
+    EZFP_GATEWAY: str = "https://www.ezfp.cn"
+    EZFP_PID: str = ""
+    EZFP_PRIVATE_KEY: str = ""           # 商户私钥（PKCS#8，base64，可带 PEM 头）
+    EZFP_PLATFORM_PUBLIC_KEY: str = ""   # 平台公钥，用于异步通知/接口返回验签
+    EZFP_NOTIFY_URL: str = "https://www.wuxianshitu.icu/api/pay/notify"
+    EZFP_RETURN_URL: str = "https://www.wuxianshitu.icu/api/pay/return"
+    EZFP_TIMEOUT: int = 15               # 单次请求超时（秒）
+    # 本机/内网调试时替代 clientip：网关要求公网地址，回环与内网会被拒。
+    # 生产环境 nginx 会透传 X-Forwarded-For，这里通常用不到。
+    EZFP_CLIENT_IP_FALLBACK: str = ""
+    # 可选：JSON 覆盖套餐定义，形如 {"month":{"months":1,"price":"9.90"}}
+    EZFP_PLANS: str = ""
+    # 未支付订单复用窗口（秒）：窗口内重复下单直接复用原单，不向平台重复建单。
+    # 平台侧未支付订单堆积会触发风控，后台订单列表也会变脏。
+    EZFP_ORDER_REUSE_SECONDS: int = 600
+    # 同套餐+同支付方式的最小建单间隔（秒）：失败重试/连点过快时直接拦下。
+    EZFP_ORDER_MIN_GAP_SECONDS: int = 15
+    # 主动查单节流（秒）：客户端轮询每 2.5s 一次，不能每次都打到平台，否则等同刷接口。
+    EZFP_QUERY_MIN_GAP_SECONDS: int = 15
+    # 下单形态：jump=跳转收银台（含扫码）/ web=网页支付 / app=唤起 App（需平台开通对应通道）
+    # 固定 jump：手机浏览器下返回 H5 收银台，配合 type 可直接走微信 H5 / 支付宝 WAP 支付；
+    # app 需要客户端接原生 SDK，web 有概率退化成二维码，都不如 jump 稳。
+    EZFP_METHOD: str = "jump"
+
+    # 客户端深链：支付完成后从浏览器一键回到 App（AndroidManifest 里声明的 scheme）
+    APP_SCHEME: str = "dormsign"
+    ANDROID_PACKAGE: str = "top.domye.dorm"
+
     # CORS 白名单（逗号分隔；留空 = 仅同源）
     CORS_ORIGINS: str = ""
 
