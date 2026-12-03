@@ -97,22 +97,41 @@ export default function Home({ go }) {
   const [noticeInstant, setNoticeInstant] = useState(false);
   const scrollRef = useRef(null);
 
-  // 累计签到 = 全部历史成功次数（后端 count），列表只有最近 N 条不能拿来数
+  // 日志列表换过一轮就重新数：列表长度封顶后不变，光看 length 会漏掉新签到
+  const logSig = useMemo(
+    () => (logs?.length ? `${logs.length}:${logs[0]?.id ?? logs[0]?.run_at ?? ""}` : "0"),
+    [logs],
+  );
+
+  // 累计签到 = 开户以来全部成功次数，不能只数本月。
+  // 优先用 /api/logs/stats（后端精确 COUNT）；线上旧后端没这个路由会 404，
+  // 这时退回把全量日志拉下来自己数（接口上限 200 条），至少不再退化成「本月」。
   useEffect(() => {
     if (boot !== "ready") return;
     let alive = true;
+    const apply = (n) => {
+      if (alive && Number.isFinite(n)) setTotalOk(n);
+    };
     logApi
       .stats()
       .then((r) => {
-        if (!alive) return;
         const n = Number(r?.ok_total);
-        setTotalOk(Number.isFinite(n) ? n : null);
+        if (Number.isFinite(n)) apply(n);
+        else throw new Error("stats unavailable");
       })
-      .catch(() => {});
+      .catch(async () => {
+        try {
+          const rows = await logApi.list(200);
+          if (!alive || !Array.isArray(rows)) return;
+          apply(rows.reduce((acc, l) => acc + (l?.success ? 1 : 0), 0));
+        } catch {
+          /* 两条路都不通就保持 null，SignCalendar 回落本月 */
+        }
+      });
     return () => {
       alive = false;
     };
-  }, [boot, logs.length]);
+  }, [boot, logSig]);
 
   useEffect(() => {
     if (boot !== "ready") return;
