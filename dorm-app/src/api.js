@@ -253,6 +253,17 @@ export const scheduleApi = {
 
 export const logApi = {
   list: (limit = 50) => request(`/api/logs?limit=${limit}`),
+  stats: () => request("/api/logs/stats"),
+};
+
+// 订阅支付：下单只拿跳转地址，密钥全在服务端
+export const payApi = {
+  plans: () => request("/api/pay/plans", { auth: false }),
+  membership: () => request("/api/pay/membership"),
+  create: (plan, type) =>
+    request("/api/pay/create", { method: "POST", body: { plan, type: type || null }, timeout: 45000 }),
+  status: (outTradeNo) => request(`/api/pay/status/${encodeURIComponent(outTradeNo)}`),
+  orders: () => request("/api/pay/orders"),
 };
 
 export const feedbackApi = {

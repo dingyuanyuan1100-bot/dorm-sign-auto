@@ -14,6 +14,8 @@ import Locations from "./screens/Locations";
 import Logs from "./screens/Logs";
 import Me from "./screens/Me";
 import Feedback from "./screens/Feedback";
+import Pay from "./screens/Pay";
+import Orders from "./screens/Orders";
 import "./styles.css";
 
 const W = 390;
@@ -49,7 +51,7 @@ function useStageMetrics(flat, native) {
     if (typeof window === "undefined") return { s: 1, h: H, x: 0 };
     const vw = window.innerWidth || W;
     const vh = window.innerHeight || H;
-    if (flat) return { s: 1, h: H, x: 0 };
+    if (flat) return { s: 1, h: Math.max(H, vh), x: 0 };
     const pad = native ? 0 : 24;
     const cap = native ? 1.35 : 1;
     const s = Math.max(0.42, Math.min(cap, (vw - pad) / W, (vh - pad) / H));
@@ -608,6 +610,12 @@ function Shell() {
   const [native] = useState(isNative);
   const [route, setRoute] = useState(readHashRoute);
   const [fbOpen, setFbOpen] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
+  const [ordersOpen, setOrdersOpen] = useState(false);
+  // 支付页是从订阅管理进来的吗：返回时要回到订阅管理而不是「我的」
+  const [payFromOrders, setPayFromOrders] = useState(false);
+  // 支付页关闭后让「我的」重新拉一次会员状态
+  const [payNonce, setPayNonce] = useState(0);
   // 从意见反馈浮层里点导航：先切路由再撤浮层会出现「先闪一下我的」。
   // 置瞬时标记，让 pane 不走 0.2~0.46s 的淡入滑入，直接一步到位。
   const [navInstant, setNavInstant] = useState(false);
@@ -877,13 +885,47 @@ function Shell() {
               ) : key === "logs" ? (
                 <Logs go={go} />
               ) : (
-                <Me go={go} onLogout={handleLogout} onFeedback={() => setFbOpen(true)} />
+                <Me
+                  go={go}
+                  onLogout={handleLogout}
+                  onFeedback={() => setFbOpen(true)}
+                  onPay={() => {
+                    setPayFromOrders(false);
+                    setPayOpen(true);
+                  }}
+                  onOrders={() => setOrdersOpen(true)}
+                  payNonce={payNonce}
+                />
               )}
             </section>
           ))}
         </div>
 
         {authed && fbOpen && <Feedback onClose={() => setFbOpen(false)} />}
+        {authed && ordersOpen && (
+          <Orders
+            onClose={() => setOrdersOpen(false)}
+            onPay={() => {
+              // 从订阅管理进支付页：关掉列表但记住来处，支付页返回时回到订阅管理
+              setOrdersOpen(false);
+              setPayFromOrders(true);
+              setPayOpen(true);
+            }}
+          />
+        )}
+        {authed && payOpen && (
+          <Pay
+            onClose={() => {
+              setPayOpen(false);
+              setPayNonce((n) => n + 1);
+              if (payFromOrders) {
+                setPayFromOrders(false);
+                setOrdersOpen(true);
+              }
+            }}
+            onPaid={() => setPayNonce((n) => n + 1)}
+          />
+        )}
 
         <div className="login-layer" data-show={!authed}>
           <Login />
@@ -896,11 +938,13 @@ function Shell() {
           <BottomNav
             active={route}
             onChange={(k) => {
-              if (fbOpen) {
+              if (fbOpen || ordersOpen || payOpen) {
                 // 浮层下的路由是「我的」，直接关掉会先露出我的再滑过去。
                 // 这里让路由瞬时切换，再撤浮层，用户只会看到目标页。
                 setNavInstant(true);
                 setFbOpen(false);
+                setOrdersOpen(false);
+                setPayOpen(false);
                 go(k);
                 requestAnimationFrame(() => requestAnimationFrame(() => setNavInstant(false)));
                 return;

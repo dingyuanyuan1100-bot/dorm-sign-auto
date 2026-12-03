@@ -92,6 +92,8 @@ export default function Feedback({ onClose }) {
   }, []);
 
   useBackClose(true, () => {
+    // 原图查看态：返回先退出看图，再返回才离开这一页
+    if (viewer) return setViewer(null);
     if (step === "form") return onClose?.();
     if (step === "detail") return go("records", true);
     return go("form", true);
@@ -187,6 +189,11 @@ export default function Feedback({ onClose }) {
   /* ---------- 表单 ---------- */
   const form = (
     <>
+      <button className="fb__back" type="button" onClick={onClose} aria-label="返回">
+        <svg width="9" height="16" viewBox="0 0 9 16" fill="none" aria-hidden="true">
+          <path d="M7 1L1 8l6 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
       <h1 className="t dis fb__title">意见反馈</h1>
       <button className="t fb__record" type="button" onClick={openRecords}>
         记录 ›

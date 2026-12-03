@@ -1,28 +1,96 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../state";
+import { payApi } from "../api";
 import { Sheet } from "../ui/Chrome";
 import { BindForm } from "../ui/DormBind";
 import { PinAvatarLg } from "../ui/Icons";
 import { APP_VERSION } from "../version";
 
-// 几何取自设计稿 26:281 列表卡：行 22 / 86 / 153 / 220 / 283，分割线 66 / 132 / 195 / 264。
-// 设计稿把「意见反馈」插在第 2 行（70:322 行 5 @86），并在 264 留了第四条分割线、
-// 卡高 342——那个位置正好是第 5 行，说明「关于」只是被临时删掉，几何还留着，所以照原样补齐。
+// 几何取自画布「06 我的」(26:279)：
+// 标题 96 / 账户卡 140 / 学习通卡 252 / 列表卡 360（六行 21·85·149·213·277·341，分割线 62·126·190·254·318）/ 退出 824。
+// 「订阅管理」是本版新增入口（146:190），点开即支付页。
 const ROWS = [
-  { key: "dorm", label: "晚寝账号", top: 22, valueTop: 24 },
-  { key: "feedback", label: "意见反馈", top: 86, valueTop: 86 },
-  { key: "security", label: "安全与隐私", top: 153, valueTop: 153 },
-  { key: "logs", label: "日志", top: 220, valueTop: 224 },
-  { key: "about", label: "关于", top: 283, valueTop: 285 },
+  { key: "account", label: "账号", top: 21 },
+  { key: "sub", label: "订阅管理", top: 85 },
+  { key: "feedback", label: "意见反馈", top: 149 },
+  { key: "security", label: "安全与隐私", top: 213 },
+  { key: "logs", label: "日志", top: 277 },
+  { key: "about", label: "关于", top: 341 },
 ];
 
-const DIVIDERS = [66, 132, 195, 264];
+const DIVIDERS = [62, 126, 190, 254, 318];
 
-export default function Me({ go, onLogout, onFeedback }) {
+/* 晚寝通入口图标：与画布「学习通」同规格的线描图标（2px 圆头，22 网格） */
+function IconMoon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M20.3 13.6A8 8 0 1 1 10.4 3.7a6.4 6.4 0 0 0 9.9 9.9Z"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M17.4 3.2l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7.7-1.9Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/* 学习通入口图标：翻开的书 */
+function IconBook() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M12 5.6C10.2 4.3 7.6 3.9 4.5 3.9v13.5c3.1 0 5.7.4 7.5 1.7 1.8-1.3 4.4-1.7 7.5-1.7V3.9c-3.1 0-5.7.4-7.5 1.7Z"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path d="M12 5.6v13.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** 订阅状态：未订阅 / 剩余 N 天 / 已过期 */
+function subText(m) {
+  if (!m) return "";
+  const days = Number(m.days_left || 0);
+  if (m.active) return days > 0 ? `剩余 ${days} 天` : "今日到期";
+  const exp = String(m.expire_at || "").slice(0, 10);
+  const t = exp && exp !== "0000-00-00" ? new Date(exp.replace(/-/g, "/")).getTime() : 0;
+  if (t && t < Date.now()) return "已过期";
+  return "未订阅";
+}
+
+export default function Me({ go, onLogout, onFeedback, onPay, onOrders, payNonce }) {
   const { session, dorm, bindDorm, unbindDorm, pushToast, refresh, checkUpdate, checkingUpdate } = useApp();
   const [sheet, setSheet] = useState(null);
   const [bind, setBind] = useState({ sid: session?.studentId || "", pwd: "", nick: "" });
   const [busy, setBusy] = useState(false);
+  const [member, setMember] = useState(null);
+  const bodyRef = useRef(null);
+
+  // 列表滚起来后，头部下沿给一道渐隐，告诉用户「上面是钉住的」
+  const onBodyScroll = () => {
+    const el = bodyRef.current;
+    const root = el?.parentElement;
+    if (!el || !root) return;
+    root.style.setProperty("--me-veil", el.scrollTop > 3 ? "1" : "0");
+  };
+
+  // 支付页关掉 / 支付成功后 App 会递增 payNonce，这里重新拉一次会员状态
+  useEffect(() => {
+    let alive = true;
+    payApi
+      .membership()
+      .then((m) => {
+        if (alive) setMember(m || null);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [payNonce]);
 
   const bound = !!dorm;
   const sid = dorm?.student_id || "未绑定";
@@ -30,12 +98,16 @@ export default function Me({ go, onLogout, onFeedback }) {
   const nick = (dorm?.nickname || "").trim();
   const displayName = nick || session?.username || "未登录";
 
+  const sub = subText(member);
+
+  // 画布「06 我的」除「账号」外都只有一个右箭头；订阅管理要把状态带出来
   const values = {
-    dorm: bound ? `${sid} ›` : "去绑定 ›",
+    account: bound ? "已绑定 ›" : "去绑定 ›",
+    sub: sub ? `${sub} ›` : "›",
     security: "›",
     logs: "›",
     feedback: "›",
-    about: `v${APP_VERSION} ›`,
+    about: "›",
   };
 
   const handleBind = async () => {
@@ -71,43 +143,83 @@ export default function Me({ go, onLogout, onFeedback }) {
   const onRow = (key) => {
     if (key === "logs") return go("logs");
     if (key === "feedback") return onFeedback?.();
-    setSheet(key);
+    if (key === "sub") return onOrders?.();
+    setSheet(key === "account" ? "dorm" : key);
   };
 
   return (
     <>
-      <h1 className="t dis page-title">我的</h1>
+      <div className="mepage">
+        {/* 头部（标题 / 账户卡 / 两个入口）固定，不参与滚动 */}
+        <div className="mehead">
+          <h1 className="t dis page-title">我的</h1>
 
-      <div className="account">
-        <span className="account__avatar">
-          <PinAvatarLg />
-        </span>
-        <span className={`t account__name ${nick ? "cn" : "num"}`}>{displayName}</span>
-        <span className="t num account__sid">{sid}</span>
-        <span className="account__badge" data-on={bound}>
-          {bound ? "已绑定" : "未绑定"}
-        </span>
-      </div>
-
-      <div className="listcard" data-rows={ROWS.length}>
-        {ROWS.map((r) => (
-          <div key={r.key} className="listrow" data-key={r.key}>
-            <span className="t cn listrow__label" style={{ top: r.top }}>
-              {r.label}
+          <div className="account">
+            <span className="account__avatar">
+              <PinAvatarLg />
             </span>
-            <button className="t cn r listrow__value" style={{ top: r.valueTop }} onClick={() => onRow(r.key)}>
-              {values[r.key]}
+            <span className={`t account__name ${nick ? "cn" : "num"}`}>{displayName}</span>
+            <span className="t num account__sid">{sid}</span>
+            <span className="account__badge" data-on={bound}>
+              {bound ? "已绑定" : "未绑定"}
+            </span>
+          </div>
+
+          {/* 晚寝通：开通/续费晚寝服务；学习通：暂未开放 */}
+          <button
+            className="bookcard"
+            data-k="night"
+            type="button"
+            onClick={() => onPay?.()}
+          >
+            <span className="bookcard__ico">
+              <IconMoon />
+            </span>
+            <span className="t cn bookcard__label">晚寝通</span>
+          </button>
+
+          <button
+            className="bookcard"
+            data-k="study"
+            type="button"
+            onClick={() => pushToast("学习通功能开发中")}
+          >
+            <span className="bookcard__ico">
+              <IconBook />
+            </span>
+            <span className="t cn bookcard__label">学习通</span>
+          </button>
+        </div>
+
+        {/* 主体（列表卡 / 退出登录）单独滚动 */}
+        <div className="mebody" ref={bodyRef} onScroll={onBodyScroll}>
+          <div className="mebody__col">
+            <div className="listcard" data-rows={ROWS.length}>
+              {ROWS.map((r) => (
+                <div key={r.key} className="listrow" data-key={r.key}>
+                  <span className="t cn listrow__label" style={{ top: r.top }}>
+                    {r.label}
+                  </span>
+                  <button
+                    className="t cn r listrow__value"
+                    style={{ top: r.top + 2 }}
+                    onClick={() => onRow(r.key)}
+                  >
+                    {values[r.key]}
+                  </button>
+                </div>
+              ))}
+              {DIVIDERS.map((t) => (
+                <i key={t} className="listcard__div" style={{ top: t }} />
+              ))}
+            </div>
+
+            <button className="logout" onClick={() => setSheet("logout")}>
+              退出登录
             </button>
           </div>
-        ))}
-        {DIVIDERS.map((t) => (
-          <i key={t} className="listcard__div" style={{ top: t }} />
-        ))}
+        </div>
       </div>
-
-      <button className="logout" onClick={() => setSheet("logout")}>
-        退出登录
-      </button>
 
       {sheet === "logout" && (
         <Sheet title="退出登录" desc="退出后需重新输入账号密码" onClose={() => setSheet(null)}>

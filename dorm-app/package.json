@@ -1,7 +1,7 @@
 {
   "name": "dorm-sign-app",
   "private": true,
-  "version": "2.0.15",
+  "version": "2.0.20",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5273",
@@ -11,7 +11,9 @@
   "dependencies": {
     "@capacitor/android": "^7.6.10",
     "@capacitor/app": "^7.1.2",
+    "@capacitor/browser": "^7.0.5",
     "@capacitor/core": "^7.6.10",
+    "qrcode-generator": "^2.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

@@ -5,6 +5,7 @@ import { LogoMark, Plus14, StatusRing } from "../ui/Icons";
 import { NoticeCard } from "../ui/Notice";
 import { loadNotice, markSeen, seenId } from "../notice";
 import { hhmm, parseTs } from "../format";
+import { logApi } from "../api";
 import pencilUrl from "../assets/pencil.webp";
 
 const sameDay = (a, b) =>
@@ -21,8 +22,8 @@ function greeting() {
 
 /* 本月签到日历：设计稿 26:60 是 350×209 的渐变卡，10 列 20×20 的日格，
    已签亮绿打勾、漏签红、未到灰。日期与状态全部由 logs 推导，不做假数据。 */
-function SignCalendar({ logs, onClick }) {
-  const { month, cells, total } = useMemo(() => {
+function SignCalendar({ logs, totalOk, onClick }) {
+  const { month, cells, monthTotal } = useMemo(() => {
     const now = new Date();
     const y = now.getFullYear();
     const m = now.getMonth();
@@ -38,8 +39,11 @@ function SignCalendar({ logs, onClick }) {
     for (let d = 1; d <= days; d++) {
       list.push({ d, ok: okDays.has(d), miss: d < today && !okDays.has(d) });
     }
-    return { month: m + 1, cells: list, total: okDays.size };
+    return { month: m + 1, cells: list, monthTotal: okDays.size };
   }, [logs]);
+
+  // 网格仍按当月画，但「累计签到」是开户至今的总次数，不能只数本月
+  const total = Number.isFinite(totalOk) ? totalOk : monthTotal;
 
   // 30 天正好三行；31 天的月份要多一行，行距收一点，统计行跟着下移
   const rows = Math.ceil(cells.length / 10);
@@ -84,6 +88,7 @@ export default function Home({ go }) {
   const { session, schedules, logs, defaultLocation, runSchedule, pushToast, boot } = useApp();
   const [busy, setBusy] = useState(false);
   const [burst, setBurst] = useState(null);
+  const [totalOk, setTotalOk] = useState(null);
   const [notice, setNotice] = useState(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [noticeBodyH, setNoticeBodyH] = useState(0);
@@ -91,6 +96,23 @@ export default function Home({ go }) {
   // 否则遮罩刚开始收就看见公告在长、页面在滑，跟 Logo 的起飞顺序对不上。
   const [noticeInstant, setNoticeInstant] = useState(false);
   const scrollRef = useRef(null);
+
+  // 累计签到 = 全部历史成功次数（后端 count），列表只有最近 N 条不能拿来数
+  useEffect(() => {
+    if (boot !== "ready") return;
+    let alive = true;
+    logApi
+      .stats()
+      .then((r) => {
+        if (!alive) return;
+        const n = Number(r?.ok_total);
+        setTotalOk(Number.isFinite(n) ? n : null);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [boot, logs.length]);
 
   useEffect(() => {
     if (boot !== "ready") return;
@@ -272,7 +294,7 @@ export default function Home({ go }) {
           onAction={() => go("tasks")}
         />
       ) : (
-        <SignCalendar logs={logs} onClick={() => go("logs")} />
+        <SignCalendar logs={logs} totalOk={totalOk} onClick={() => go("logs")} />
       )}
       </div>
       </div>

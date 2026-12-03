@@ -25,6 +25,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- 支付完成后从浏览器一键回到 App：/api/pay/return 页面里的
+                 intent:// 与 dormsign:// 深链都落到这里（launchMode=singleTask，走 onNewIntent） -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dormsign" />
+            </intent-filter>
+
         </activity>
 
         <provider
