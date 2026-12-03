@@ -3697,6 +3697,32 @@ html[data-handoff] .login-layer[data-show="true"] {
   z-index: 10;
   background: var(--bg);
   overflow: hidden;
+  animation: fbPageIn 0.26s ease both;
+}
+/* 返回我的：滑出后再卸载 */
+.fb[data-closing="1"] {
+  animation: fbPageOut 0.18s ease both;
+  pointer-events: none;
+}
+@keyframes fbPageIn {
+  from {
+    opacity: 0;
+    transform: translate3d(22px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fbPageOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
 }
 
 /* 12 反馈详情（设计稿 73:394）里没有底部导航，底部整块是操作区。
@@ -5029,6 +5055,22 @@ html[data-handoff] .login-layer[data-show="true"] {
   height: 1px;
   background: var(--divider);
 }
+/* 服务包含卡右上角：当前订阅状态（未订阅 / 剩余 N 天 / 已过期） */
+.svc__state {
+  right: 20px;
+  top: 17px;
+  height: 22px;
+  line-height: 22px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t3);
+}
+.svc__state[data-s="active"] {
+  color: var(--ink);
+}
+.svc__state[data-s="expired"] {
+  color: #e8484d;
+}
 .svcrow {
   position: absolute;
   left: 20px;
@@ -5131,6 +5173,20 @@ html[data-handoff] .login-layer[data-show="true"] {
   display: block;
   height: 26px;
   width: auto;
+}
+/* 支付宝图标：蓝底白「支」，文字渲染保证任意 DPR 锐利 */
+.paychan__ali {
+  width: 26px;
+  height: 26px;
+  border-radius: 7.5px;
+  background: #1677ff;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  font-family: -apple-system, "Noto Sans SC", "PingFang SC", sans-serif;
 }
 .paychan__label {
   position: static;
@@ -5313,30 +5369,30 @@ html[data-handoff] .login-layer[data-show="true"] {
 .bookcard {
   position: absolute;
   left: 221px;
-  top: 258px;
+  top: 260px;
   width: 130px;
-  height: 89px;
-  border-radius: 18px;
+  height: 88px;
+  border-radius: 22px;
   background: #fff;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 9px;
   transition: transform 0.16s var(--ease-spring);
 }
 .bookcard:active {
   transform: scale(0.975);
 }
 .bookcard[data-k="night"] {
-  left: 32px;
+  left: 41px;
 }
 .bookcard[data-k="study"] {
   left: 221px;
 }
 .bookcard__ico {
-  width: 42px;
-  height: 42px;
+  width: 33px;
+  height: 33px;
   border-radius: 50%;
   background: var(--lime);
   color: var(--ink);
@@ -5345,8 +5401,9 @@ html[data-handoff] .login-layer[data-show="true"] {
 }
 .bookcard__label {
   position: static;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -5395,6 +5452,43 @@ html[data-handoff] .login-layer[data-show="true"] {
   background: #f4f4f6;
   display: flex;
   flex-direction: column;
+  animation: ordIn 0.3s var(--ease-spring) both;
+}
+/* 返回/去支付：先滑出再卸载，避免硬切 */
+.ordpage[data-closing="1"] {
+  animation: ordOut 0.18s ease both;
+  pointer-events: none;
+}
+@keyframes ordIn {
+  from {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ordRowIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ordOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(22px, 0, 0);
+  }
 }
 .ordpage__bar {
   position: relative;
@@ -5508,6 +5602,7 @@ html[data-handoff] .login-layer[data-show="true"] {
   justify-content: center;
   gap: 4px;
   transition: opacity 0.16s var(--ease-out);
+  animation: ordRowIn 0.34s var(--ease-spring) both;
 }
 .ordrow:active {
   opacity: 0.55;

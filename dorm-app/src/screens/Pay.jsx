@@ -12,8 +12,6 @@ import decRing from "../assets/pay-dec-ring.webp";
 import decDash from "../assets/pay-dec-dash.webp";
 import decPctB from "../assets/pay-dec-pct-b.webp";
 import bgImg from "../assets/pay-bg.webp";
-import wxIcon from "../assets/pay-wx.webp";
-import aliIcon from "../assets/pay-ali.webp";
 import qrcode from "qrcode-generator";
 
 // 几何取自画布「Frame 6」(146:191, 383×845)：
@@ -140,6 +138,43 @@ function Chevron() {
   );
 }
 
+/* 支付渠道图标：矢量绘制。原来的 24px 位图在 2.8× 屏被放大到 26px，边缘必糊 */
+function IconWeChat() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
+      <rect width="26" height="26" rx="7.5" fill="#07C160" />
+      <g transform="translate(3.4 3.4) scale(0.792)">
+        <path
+          fill="#fff"
+          d="M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 0 1 .213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 0 0 .167-.054l1.903-1.114a.864.864 0 0 1 .717-.098 10.16 10.16 0 0 0 2.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178A1.17 1.17 0 0 1 4.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178 1.17 1.17 0 0 1-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 0 1 .598.082l1.584.926a.272.272 0 0 0 .14.047c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 0 1-.023-.156.49.49 0 0 1 .201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-6.656-6.088V8.89c-.135-.01-.27-.027-.407-.03zm-2.53 3.274c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.97-.982zm4.844 0c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.969-.982z"
+        />
+      </g>
+    </svg>
+  );
+}
+
+/* 支付宝图标 = 蓝底白「支」，用文字渲染，任何 DPR 下都是锐的 */
+function IconAlipay() {
+  return (
+    <span className="paychan__ali" aria-hidden>
+      支
+    </span>
+  );
+}
+
+/* 订阅状态文案：未订阅 / 剩余 N 天 / 今日到期 / 已过期 */
+function statusOf(ms) {
+  if (!ms || ms.loaded === false) return { text: "", kind: "none" };
+  const days = Number(ms.days_left || 0);
+  if (ms.active) {
+    return days > 0
+      ? { text: `剩余 ${days} 天`, kind: "active" }
+      : { text: "今日到期", kind: "active" };
+  }
+  const exp = String(ms.expire_at || "").slice(0, 10);
+  return { text: exp ? "已过期" : "未订阅", kind: exp ? "expired" : "none" };
+}
+
 function IconCheck() {
   return (
     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -254,6 +289,7 @@ export default function Pay({ onClose, onPaid }) {
 
   const current = map[code] || FALLBACK.month;
   const months = Number(current.months || 1);
+  const svcState = statusOf(ms);
 
   const settle = useCallback(
     (d) => {
@@ -450,6 +486,11 @@ export default function Pay({ onClose, onPaid }) {
 
         <div className="svc">
           <span className="t cn svc__title">服务包含</span>
+          {svcState.text ? (
+            <span className="t cn svc__state" data-s={svcState.kind}>
+              {svcState.text}
+            </span>
+          ) : null}
           <i className="svc__div" />
           {BENEFITS.map((tx, i) => (
             <div className="svcrow" key={tx} style={{ top: 54 + i * 25 }}>
@@ -482,7 +523,7 @@ export default function Pay({ onClose, onPaid }) {
             {CHANNELS.map((c) => (
               <button key={c.key} type="button" className="paychan__item" onClick={() => submit(c.key)}>
                 <span className="paychan__ico">
-                  <img src={c.key === "wxpay" ? wxIcon : aliIcon} alt="" aria-hidden />
+                  {c.key === "wxpay" ? <IconWeChat /> : <IconAlipay />}
                 </span>
                 <span className="t cn paychan__label">{c.label}</span>
                 <span className="paychan__arrow">›</span>

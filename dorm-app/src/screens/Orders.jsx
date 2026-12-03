@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { payApi } from "../api";
 import { useApp } from "../state";
 import { useBackClose } from "../ui/back";
@@ -65,10 +65,25 @@ export default function Orders({ onClose, onPay }) {
   const [state, setState] = useState(null);
   const [rows, setRows] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [closing, setClosing] = useState(false);
+
+  // 退出：先把页面滑出去再卸载，否则「返回我的」是硬切，没有任何反馈
+  const close = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    window.setTimeout(() => onClose?.(), 180);
+  }, [closing, onClose]);
+
+  // 去支付：同样先滑出，避免订单页瞬间消失、支付页突兀压上来
+  const goPay = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    window.setTimeout(() => onPay?.(), 180);
+  }, [closing, onPay]);
 
   useBackClose(true, () => {
     if (detail) return setDetail(null);
-    onClose?.();
+    close();
   });
 
   useEffect(() => {
@@ -95,9 +110,9 @@ export default function Orders({ onClose, onPay }) {
   const days = Number(state?.days_left || 0);
 
   return (
-    <div className="ordpage">
+    <div className="ordpage" data-closing={closing ? "1" : "0"}>
       <div className="ordpage__bar">
-        <button className="ordpage__back" type="button" aria-label="返回" onClick={onClose}>
+        <button className="ordpage__back" type="button" aria-label="返回" onClick={close}>
           <Chevron />
         </button>
         <h1 className="t dis ordpage__title">订阅管理</h1>
@@ -113,7 +128,7 @@ export default function Orders({ onClose, onPay }) {
           <span className="t cn ordcard__desc">
             {active ? `有效期至 ${expire}，剩余 ${days} 天` : "开通后可自动完成晚寝签到"}
           </span>
-          <button className="t cn ordcard__cta" type="button" onClick={onPay}>
+          <button className="t cn ordcard__cta" type="button" onClick={goPay}>
             {active ? "续费" : "去开通"}
           </button>
         </section>
@@ -126,13 +141,14 @@ export default function Orders({ onClose, onPay }) {
           <div className="ordempty t cn">还没有订单</div>
         ) : (
           <div className="ordlist">
-            {rows.map((o) => {
+            {rows.map((o, i) => {
               const st = Number(o.status);
               return (
                 <button
                   className="ordrow"
                   key={o.out_trade_no}
                   type="button"
+                  style={{ animationDelay: `${60 + i * 45}ms` }}
                   onClick={() => setDetail(o)}
                   aria-label={`${o.name || "晚寝通"} ${o.money} 元 ${statusOf(o)}，查看详情`}
                 >

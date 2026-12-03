@@ -79,7 +79,8 @@ export default function Feedback({ onClose }) {
   const [loadingRecords, setLoadingRecords] = useState(false);
   const [detail, setDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [viewer, setViewer] = useState(null); // 点开原图
+  const [viewer, setViewer] = useState(null);
+  const [closing, setClosing] = useState(false); // 点开原图
   const [tick, setTick] = useState(0); // 触发抖动动画的计数
 
   const fileRef = useRef(null);
@@ -91,10 +92,17 @@ export default function Feedback({ onClose }) {
     setStep(next);
   }, []);
 
+  // 离开整页时先滑出再卸载，返回「我的」不再硬切
+  const closePage = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    window.setTimeout(() => onClose?.(), 180);
+  }, [closing, onClose]);
+
   useBackClose(true, () => {
     // 原图查看态：返回先退出看图，再返回才离开这一页
     if (viewer) return setViewer(null);
-    if (step === "form") return onClose?.();
+    if (step === "form") return closePage();
     if (step === "detail") return go("records", true);
     return go("form", true);
   });
@@ -189,7 +197,7 @@ export default function Feedback({ onClose }) {
   /* ---------- 表单 ---------- */
   const form = (
     <>
-      <button className="fb__back" type="button" onClick={onClose} aria-label="返回">
+      <button className="fb__back" type="button" onClick={closePage} aria-label="返回">
         <svg width="9" height="16" viewBox="0 0 9 16" fill="none" aria-hidden="true">
           <path d="M7 1L1 8l6 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -315,7 +323,7 @@ export default function Feedback({ onClose }) {
   /* ---------- 提交成功 ---------- */
   const done = (
     <>
-      <button className="t fb__close" type="button" onClick={onClose}>
+      <button className="t fb__close" type="button" onClick={closePage}>
         关闭
       </button>
       <div className="fb__badge" aria-hidden="true">
@@ -351,7 +359,7 @@ export default function Feedback({ onClose }) {
       <button className="fb__submit" type="button" style={{ top: 576 }} onClick={openRecords}>
         查看反馈记录
       </button>
-      <button className="fb__ghost" type="button" onClick={onClose}>
+      <button className="fb__ghost" type="button" onClick={closePage}>
         返回首页
       </button>
     </>
@@ -582,7 +590,7 @@ export default function Feedback({ onClose }) {
   const body = step === "form" ? form : step === "done" ? done : step === "detail" ? detailView : recordsView;
 
   return (
-    <div className="fb" data-step={step}>
+    <div className="fb" data-step={step} data-closing={closing ? "1" : "0"}>
       <div className="fb__body" key={step} data-dir={dir}>
         {body}
       </div>
