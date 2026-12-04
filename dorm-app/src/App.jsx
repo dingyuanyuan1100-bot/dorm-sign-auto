@@ -817,10 +817,10 @@ function Shell() {
   }, [go, route]);
 
   const handleLogout = useCallback(async () => {
-    await logout();
+    const revoked = await logout();
     stack.current = ["home"];
     applyRoute("home");
-    pushToast("已退出登录", "err");
+    pushToast(revoked ? "已退出登录" : "已退出本机登录", "err");
   }, [logout, applyRoute, pushToast]);
 
   const authed = boot === "ready";

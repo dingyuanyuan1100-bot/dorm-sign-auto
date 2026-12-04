@@ -1,20 +1,23 @@
 import asyncio
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.common import fail, ok
 from app.core.security import (
+    TZ,
     create_token,
     hash_password,
     mask_student_id,
+    now_str,
     verify_password,
     verify_token,
 )
 from app.crud.dorm_account import dorm_account_crud
 from app.crud.user import user_crud
 from app.db.session import get_db
-from app.deps import get_current_user, login_limiter
+from app.deps import get_current_user, login_limiter, oauth2_scheme
 from app.models.user import User
 from app.schemas.auth import (
     LoginRequest,
@@ -68,8 +71,29 @@ async def login(
 
 
 @router.post("/logout", summary="登出")
-async def logout():
-    return ok()
+async def logout(
+        token: str = Depends(oauth2_scheme),
+        user : User = Depends(get_current_user),
+        db   : AsyncSession = Depends(get_db)):
+    # 把当前 jti 写进吊销表，旧令牌随即失效。没有 jti 的老令牌无法吊销，仅前端清本地。
+    payload = verify_token(token) or {}
+    jti = payload.get("jti")
+    if jti:
+        exp = payload.get("exp")
+        expires_at = (
+            datetime.fromtimestamp(float(exp), timezone.utc).astimezone(TZ).strftime("%Y-%m-%d %H:%M:%S")
+            if exp else now_str()
+        )
+        await db.execute(
+            text("INSERT OR IGNORE INTO token_revocations (jti, expires_at) VALUES (:jti, :expires_at)"),
+            {"jti": str(jti), "expires_at": expires_at},
+        )
+        await db.execute(
+            text("DELETE FROM token_revocations WHERE expires_at < :now"),
+            {"now": now_str()},
+        )
+        await db.commit()
+    return ok({"revoked": bool(jti)})
 
 
 @router.get("/me", summary="当前用户")

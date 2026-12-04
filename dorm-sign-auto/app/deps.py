@@ -11,10 +11,11 @@ import time
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.security import extract_user_id
+from app.core.security import verify_token
 from app.crud.user import user_crud
 from app.db.session import get_db
 
@@ -30,9 +31,24 @@ async def get_current_user(
         detail="未登录或登录已过期",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    user_id = extract_user_id(token)
-    if user_id is None:
+    payload = verify_token(token)
+    if not payload:
         raise credentials_exception
+    try:
+        user_id = int(payload.get("sub"))
+    except (TypeError, ValueError):
+        raise credentials_exception
+
+    # 登出吊销：只有带 jti 的新令牌才查表。旧令牌没有 jti，放行以保证老客户端照常使用。
+    jti = payload.get("jti")
+    if jti:
+        revoked = await db.execute(
+            text("SELECT 1 FROM token_revocations WHERE jti = :jti LIMIT 1"),
+            {"jti": str(jti)},
+        )
+        if revoked.first():
+            raise credentials_exception
+
     user = await user_crud.get(db, user_id)
     if user is None:
         raise credentials_exception

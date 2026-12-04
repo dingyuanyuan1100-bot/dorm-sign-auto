@@ -11,6 +11,7 @@ import asyncio
 import base64
 import hashlib
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo
@@ -74,10 +75,10 @@ async def verify_password(plain: str, hashed: str) -> bool:
 # ---------- JWT ----------
 
 def create_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """签发 JWT：payload 内放入 sub=用户 id，默认 TTL 由配置决定。"""
+    """签发 JWT：sub=用户 id，jti 用于登出吊销，默认 TTL 由配置决定。"""
     to_encode = data.copy()
     expire = now_utc() + (expires_delta or timedelta(days=settings.TOKEN_TTL_DAYS))
-    to_encode.update({"exp": expire, "iat": now_utc()})
+    to_encode.update({"exp": expire, "iat": now_utc(), "jti": secrets.token_urlsafe(12)})
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm="HS256")
 
 

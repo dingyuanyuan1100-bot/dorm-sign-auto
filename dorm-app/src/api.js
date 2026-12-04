@@ -2,6 +2,18 @@
 
 const TOKEN_KEY = "dorm.token";
 
+/** 读 JWT 的 exp（毫秒）；解析不出来返回 0，交给服务端判定 */
+function tokenExpMs(token) {
+  try {
+    const part = String(token || "").split(".")[1];
+    if (!part) return 0;
+    const json = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+    return Number(json.exp || 0) * 1000;
+  } catch {
+    return 0;
+  }
+}
+
 
 export const API_ORIGIN = "https://www.wuxianshitu.icu";
 
@@ -31,7 +43,15 @@ export class ApiError extends Error {
 export const tokenStore = {
   get: () => {
     try {
-      return localStorage.getItem(TOKEN_KEY) || "";
+      const t = localStorage.getItem(TOKEN_KEY) || "";
+      if (!t) return "";
+      // 本地已过期的令牌直接丢掉，避免带着它做无意义的请求
+      const exp = tokenExpMs(t);
+      if (exp && Date.now() >= exp) {
+        localStorage.removeItem(TOKEN_KEY);
+        return "";
+      }
+      return t;
     } catch {
       return "";
     }
@@ -202,7 +222,11 @@ export const authApi = {
   register: (username, password) =>
     request("/api/auth/register", { method: "POST", body: { username, password }, auth: false }),
   me: () => request("/api/auth/me"),
-  logout: () => request("/api/auth/logout", { method: "POST" }).catch(() => null),
+  // 返回是否成功通知服务端吊销；网络失败也由调用方清本地，但会给出不同提示
+  logout: () =>
+    request("/api/auth/logout", { method: "POST" })
+      .then(() => true)
+      .catch(() => false),
 };
 
 

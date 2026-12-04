@@ -399,10 +399,14 @@ export function AppProvider({ children }) {
   );
 
   const logout = useCallback(async () => {
+    let revoked = false;
     try {
-      await authApi.logout();    } finally {
+      revoked = await authApi.logout();
+    } finally {
+      // 无论服务端是否通知成功，本机登录态一律清掉
       clearSession();
     }
+    return revoked;
   }, [clearSession]);
 
   const bindDorm = useCallback(
