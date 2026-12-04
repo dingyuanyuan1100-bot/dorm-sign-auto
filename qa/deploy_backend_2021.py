@@ -34,6 +34,11 @@ SRC = os.path.join(PROJ, "dorm-sign-auto")
 BACKEND_FILES = [
     "app/main.py",
     "app/core/config.py",
+    # 登出吊销：这两处不改的话，前端 2.0.23 的退出只会清本机，服务端令牌仍有效
+    "app/core/security.py",
+    "app/deps.py",
+    "app/models/user.py",
+    "app/api/v1/auth.py",
     "app/models/pay_order.py",
     "app/crud/pay_order.py",
     "app/crud/sign_log.py",
