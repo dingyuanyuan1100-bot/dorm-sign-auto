@@ -20,7 +20,7 @@ const inWindow = (t) => {
 const CARD_TOP = 204;
 const CARD_STEP = 122;
 
-export default function Tasks({ go }) {
+export default function Tasks({ go, onPay }) {
   const { schedules, locations, defaultLocation, updateSchedule, removeSchedule, runSchedule, addSchedule, pushToast, boot, busy } =
     useApp();
   const [filter, setFilter] = useState(0);
@@ -52,6 +52,10 @@ export default function Tasks({ go }) {
       await runSchedule(t.id);
       pushToast(`${t.sign_time} 已触发签到`);
     } catch (e) {
+      if (e.status === 402) {
+        pushToast("晚寝提醒订阅已到期，开通后可继续签到", "err", "去开通", () => onPay?.(), 6000);
+        return;
+      }
       if (e.status === 0) pushToast(e.message, "err", "重试", () => handleCheckIn(t), 5200);
       else pushToast(e.message || "触发失败", "err");
     } finally {

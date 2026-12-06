@@ -49,6 +49,7 @@ from app.models.pay_order import (
 from app.models.user import User
 from app.schemas.pay import PayCreateIn
 from app.services import ezfp
+from app.services import paywall
 from app.services.plans import get_plan, get_plans
 from app.services.subscription import (
     FMT,
@@ -424,7 +425,15 @@ async def pay_status(out_trade_no: str,
 async def membership(user: User = Depends(get_current_user),
                      db: AsyncSession = Depends(get_db)):
     end_at = await pay_order_crud.max_end_at(db, user.id)
-    return ok(membership_state(end_at))
+    data = membership_state(end_at)
+    # 客户端据此展示「X 天后开始校验」，避免用户以为已经不能用了
+    data["paywall"] = paywall.info()
+    return ok(data)
+
+
+@router.get("/paywall", summary="签到校验状态（部署自检用，无用户数据）")
+async def paywall_state():
+    return ok(paywall.info())
 
 
 @router.get("/orders", summary="我的订单")

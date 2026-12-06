@@ -12,6 +12,7 @@ from app.db.session import get_db
 from app.deps import get_current_user
 from app.models.user import User
 from app.schemas.schedule import ScheduleCreate, ScheduleUpdate
+from app.services import paywall
 from app.services.scheduler import get_scheduler
 
 router = APIRouter(prefix="/api/schedules", tags=["签到任务"])
@@ -125,4 +126,8 @@ async def run_schedule(sid: int, user: User = Depends(get_current_user),
     s = await schedule_crud.get_owned(db, sid, user.id)
     if s is None:
         return fail("任务不存在或无权操作", 404)
+    # 付费墙只拦「执行签到」这一步，任务本身的增删改查不受影响
+    wall = await paywall.blocked(db, user.id)
+    if wall:
+        return fail(wall["msg"], 402, wall)
     return ok(await get_scheduler().run_now(sid, user.id))

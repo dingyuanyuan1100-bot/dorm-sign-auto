@@ -30,6 +30,7 @@ from app.crud.schedule import schedule_crud
 from app.crud.sign_log import sign_log_crud
 from app.db.session import async_session
 from app.models.schedule import Schedule
+from app.services import paywall
 from app.services.dorm_client import DormClient, is_already_signed_msg, is_rate_limited
 
 logger = logging.getLogger("app.scheduler")
@@ -96,12 +97,22 @@ class SignScheduler:
     async def _scan(self) -> None:
         now = datetime.now(TZ)
         today = now.strftime("%Y-%m-%d")
+        # 付费墙只在生效后介入，且只影响「自动签到执行」这一件事
+        allowed: dict[int, bool] = {}
         async with async_session() as db:
             schedules = await schedule_crud.list_enabled_full(db)
             done = await sign_log_crud.auto_done_today(db, today)
+            if paywall.enforced(now):
+                for s in schedules:
+                    uid = s["user_id"]
+                    if uid not in allowed:
+                        allowed[uid] = (await paywall.membership_of(db, uid))["active"]
         for s in schedules:
             try:
                 if await self._is_due(s=s, now=now, today=today, done=done):
+                    if allowed and not allowed.get(s["user_id"], False):
+                        await self._record_blocked(s)
+                        continue
                     sid = s["id"]
                     async with self._running_lock:
                         if sid in self._running:
@@ -246,6 +257,17 @@ class SignScheduler:
         return {"success": True, "msg": "已触发执行，结果请稍后查看日志"}
 
     # ---------- 记录 ----------
+
+    async def _record_blocked(self, s: dict) -> None:
+        """订阅到期导致未执行：写一条说明日志，同一天只写一次。
+
+        detail 用 auto 让它计入当日已执行集合，否则每轮扫描都会重复记录。
+        """
+        msg = "订阅已到期，未执行签到"
+        async with async_session() as db:
+            await schedule_crud.set_result(db, s["id"], "failed", msg, self.compute_next_run(s))
+            await sign_log_crud.add(db, s["user_id"], s["id"], False, msg, detail="auto")
+        logger.info("任务 %s 因订阅到期跳过", s.get("id"))
 
     async def _record(self, s: dict, success: bool, msg: str, trigger: str,
                       reason: str = "") -> None:

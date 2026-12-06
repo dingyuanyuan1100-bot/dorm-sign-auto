@@ -84,7 +84,7 @@ function SignCalendar({ logs, totalOk, onClick }) {
   );
 }
 
-export default function Home({ go }) {
+export default function Home({ go, onPay }) {
   const { session, schedules, logs, defaultLocation, runSchedule, pushToast, boot } = useApp();
   const [busy, setBusy] = useState(false);
   const [burst, setBurst] = useState(null);
@@ -213,6 +213,11 @@ export default function Home({ go }) {
       pushToast(`${primary.sign_time} 已触发签到，结果稍后见日志`);
       setTimeout(() => setBurst(null), 900);
     } catch (e) {
+      // 402 = 签到需要订阅（服务端到点后才返回），其他功能不受影响
+      if (e.status === 402) {
+        pushToast("晚寝提醒订阅已到期，开通后可继续签到", "err", "去开通", () => onPay?.(), 6000);
+        return;
+      }
       pushToast(e.message || "签到失败", "err");
     } finally {
       setBusy(false);

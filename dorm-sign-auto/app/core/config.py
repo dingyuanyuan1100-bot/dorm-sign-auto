@@ -74,6 +74,19 @@ class Settings(BaseSettings):
     # 到点后的错峰窗口（秒）：任务按 id+日期 取固定偏移，避免整点集中打上游
     SCHEDULER_JITTER_SECONDS: int = 90
 
+    # ---------- 签到付费墙 ----------
+    # 作用面严格限制在「签到」：手动立即签到 + 自动调度。
+    # 任务增删改、位置、日志、反馈、支付等一律不校验，保证未订阅也能正常用其他功能。
+    PAYWALL_ENABLED: bool = True
+    # 空 = 立即生效；有值则到点前全部放行（缓冲期），形如 2026-12-07T15:30:00（本地时区）
+    PAYWALL_START_AT: str = ""
+
+    # ---------- 强制更新 ----------
+    # 空 = 不自动翻转。有值则到点后由后台任务把 version.json 的 force 改为 true。
+    # 直接写 force:true 会立刻拦住所有老客户端，所以用时间开关控制。
+    FORCE_UPDATE_AT: str = ""
+    UPDATE_MANIFEST_PATH: str = "/www/wwwroot/dorm-app-web/update/version.json"
+
     # 支付（易支付 V2，文档：https://www.ezfp.cn/doc/index.html）
     # 商户私钥只读环境变量；绝不可写入代码仓库或打进客户端
     EZFP_ENABLED: bool = False

@@ -52,12 +52,16 @@ export async function fetchLatest({ timeout = 9000 } = {}) {
     const j = await res.json();
     const code = Number(j.versionCode ?? j.version_code ?? 0);
     if (!Number.isFinite(code) || code <= 0) return null;
+    // forceAfter：到点才强制。老客户端不认这个字段，所以服务端会在到点时把 force 翻成 true，
+    // 这里两者取或，保证新版在服务端还没来得及翻转时也不会漏掉强制窗口。
+    const forceAt = j.forceAfter ? Date.parse(String(j.forceAfter)) : NaN;
+    const forceByTime = Number.isFinite(forceAt) && Date.now() >= forceAt;
     return {
       version: String(j.version ?? j.versionName ?? ""),
       versionCode: code,
       url: String(j.url || APK_FALLBACK_URL),
       notes: Array.isArray(j.notes) ? j.notes.filter(Boolean).slice(0, 6) : [],
-      force: !!j.force,
+      force: !!j.force || forceByTime,
       publishedAt: j.publishedAt ? String(j.publishedAt) : "",
       size: j.size ? String(j.size) : "",
     };

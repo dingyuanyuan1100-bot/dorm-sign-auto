@@ -877,9 +877,21 @@ function Shell() {
               aria-hidden={route !== key}
             >
               {key === "home" ? (
-                <Home go={go} />
+                <Home
+                  go={go}
+                  onPay={() => {
+                    setPayFromOrders(false);
+                    setPayOpen(true);
+                  }}
+                />
               ) : key === "tasks" ? (
-                <Tasks go={go} />
+                <Tasks
+                  go={go}
+                  onPay={() => {
+                    setPayFromOrders(false);
+                    setPayOpen(true);
+                  }}
+                />
               ) : key === "locations" ? (
                 <Locations go={go} />
               ) : key === "logs" ? (

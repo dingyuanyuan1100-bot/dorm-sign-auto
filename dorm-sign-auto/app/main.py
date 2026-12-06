@@ -21,6 +21,7 @@ from app.core.transfer_crypto import TransferDecryptMiddleware
 from app.db.base import Base
 from app.db.session import engine, init_db
 from app.services import scheduler as scheduler_service
+from app.services import force_update
 
 logging.basicConfig(
     level=logging.DEBUG if settings.DEBUG else logging.INFO,
@@ -40,8 +41,12 @@ async def lifespan(app: FastAPI):
         logger.info("调度器已启动")
     else:
         logger.info("调度器停用")
+    # 强制更新：到点后翻转 version.json 的 force（未配置时间则不启用）
+    force_task = await force_update.start()
     yield
     # 关闭阶段
+    if force_task is not None:
+        force_task.cancel()
     if settings.SCHEDULER_ENABLED and scheduler_service.scheduler is not None:
         await scheduler_service.scheduler.stop()
     await engine.dispose()

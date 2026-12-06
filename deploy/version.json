@@ -1,14 +1,15 @@
 {
-  "version": "2.0.16",
-  "versionCode": 59,
-  "url": "https://175.24.230.58/update/dorm-sign-2.0.16-release.apk",
+  "version": "2.0.25",
+  "versionCode": 70,
+  "url": "https://www.wuxianshitu.icu/update/dorm-sign-2.0.25-release.apk",
   "size": "3.6 MB",
   "force": false,
-  "publishedAt": "2026-12-03",
+  "forceAfter": "2026-12-07T15:30:00+08:00",
+  "publishedAt": "2026-12-06",
   "notes": [
-    "新增「订阅管理」：晚寝提醒可按月/按年开通，支持微信与支付宝",
-    "支付全程由服务端签名，客户端不接触任何商户密钥",
-    "支付完成后自动回填会员有效期，续费从原到期日顺延",
-    "开通状态同步到「我的」，可查看剩余天数"
+    "移除网页端的版本判断，减少重复提示",
+    "累计签到改为统计全部签到次数，不再只算当月",
+    "增加安装包完整性校验，异常版本无法运行",
+    "修复意见反馈回复收不到的问题"
   ]
 }
