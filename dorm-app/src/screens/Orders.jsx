@@ -118,8 +118,8 @@ export default function Orders({ onClose, onPay }) {
         <h1 className="t dis ordpage__title">订阅管理</h1>
       </div>
 
-      <div className="ordpage__scroll">
-        {/* 服务状态 */}
+      {/* 服务状态与「订单记录」标题固定，只有列表滚动 */}
+      <div className="ordpage__head">
         <section className="ordcard" data-on={active}>
           <span className="t cn ordcard__eyebrow">晚寝通服务</span>
           <span className="t cn ordcard__state" data-on={active}>
@@ -134,7 +134,9 @@ export default function Orders({ onClose, onPay }) {
         </section>
 
         <h2 className="t cn ordpage__sub">订单记录</h2>
+      </div>
 
+      <div className="ordpage__scroll">
         {rows === null ? (
           <div className="ordempty t cn">加载中</div>
         ) : rows.length === 0 ? (

@@ -1,0 +1,14 @@
+{
+  "version": "2.0.25",
+  "versionCode": 69,
+  "url": "https://www.wuxianshitu.icu/update/dorm-sign-2.0.25-release.apk",
+  "size": "3.6 MB",
+  "force": false,
+  "publishedAt": "2026-12-06",
+  "notes": [
+    "支付可直接唤起微信/支付宝，完成后自动返回 App",
+    "「服务包含」新增订阅状态与剩余天数",
+    "累计签到改为全部累计，不再只算本月",
+    "订阅管理与意见反馈页加入进出过渡"
+  ]
+}

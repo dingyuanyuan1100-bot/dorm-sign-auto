@@ -225,7 +225,47 @@ export default function Tasks({ go }) {
       )}
 
       {creating && (
-        <Sheet title="新建签到任务" onClose={() => setCreating(false)}>
+        <Sheet
+          title="新建签到任务"
+          onClose={() => setCreating(false)}
+          scroll={
+            <>
+              {locations.length === 0 && (
+                <div className="sheet__hint">
+                  还没有位置，去「位置库」添加后再创建任务
+                  <button className="sheet__link" onClick={() => { setCreating(false); go("locations"); }}>
+                    去添加 ›
+                  </button>
+                </div>
+              )}
+              {locations.map((l) => (
+                <div
+                  key={l.id}
+                  className="sheet__row"
+                  data-active={(draft.locId ?? defaultLocation?.id) === l.id}
+                  onClick={() => setDraft({ ...draft, locId: l.id })}
+                >
+                  {l.name}
+                  <small>{l.is_default ? "默认" : `${l.lat}, ${l.lng}`}</small>
+                </div>
+              ))}
+            </>
+          }
+          footer={
+            <div className="sheet__actions">
+              <button className="sheet__btn" onClick={() => setCreating(false)}>
+                取消
+              </button>
+              <button
+                className="sheet__btn sheet__btn--primary"
+                data-busy={busy?.schedule ? "true" : undefined}
+                onClick={handleCreate}
+              >
+                创建
+              </button>
+            </div>
+          }
+        >
           <div className="sheet__label">签到时间</div>
           <TimeWheel value={draft.time} onChange={(v) => setDraft({ ...draft, time: v })} />
           <div className="sheet__fields">
@@ -268,38 +308,6 @@ export default function Tasks({ go }) {
           </div>
 
           <div className="sheet__label">签到位置</div>
-          {locations.length === 0 && (
-            <div className="sheet__hint">
-              还没有位置，去「位置库」添加后再创建任务
-              <button className="sheet__link" onClick={() => { setCreating(false); go("locations"); }}>
-                去添加 ›
-              </button>
-            </div>
-          )}
-          {locations.map((l) => (
-            <div
-              key={l.id}
-              className="sheet__row"
-              data-active={(draft.locId ?? defaultLocation?.id) === l.id}
-              onClick={() => setDraft({ ...draft, locId: l.id })}
-            >
-              {l.name}
-              <small>{l.is_default ? "默认" : `${l.lat}, ${l.lng}`}</small>
-            </div>
-          ))}
-
-          <div className="sheet__actions">
-            <button className="sheet__btn" onClick={() => setCreating(false)}>
-              取消
-            </button>
-            <button
-              className="sheet__btn sheet__btn--primary"
-              data-busy={busy?.schedule ? "true" : undefined}
-              onClick={handleCreate}
-            >
-              创建
-            </button>
-          </div>
         </Sheet>
       )}
     </>

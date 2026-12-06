@@ -1259,6 +1259,34 @@ html[data-handoff] .login-layer[data-show="true"] {
   color: var(--ink);
 }
 
+/* 位置库：标题 + 地图 + 「全部位置」固定，列表从 y=392 起单独滚动 */
+.locpage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.locpage__scroll {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 392px;
+  bottom: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+.locpage__scroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+.locpage__list {
+  position: relative;
+  width: 100%;
+}
+
 .map {
   position: absolute;
   left: 20px;
@@ -2008,6 +2036,38 @@ html[data-handoff] .login-layer[data-show="true"] {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
+}
+/* 带固定区的 sheet：只有 .sheet__body 滚动，标题/表单/footer 不动 */
+.sheet[data-fixed="true"] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 82%;
+}
+.sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+.sheet__body::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+.sheet__foot {
+  flex: none;
+  padding-top: 12px;
+  background: #fff;
+}
+/* 固定区不参与压缩，只有 .sheet__body 承担收缩 */
+.sheet[data-fixed="true"] > :not(.sheet__body) {
+  flex: 0 0 auto;
 }
 .sheet__handle {
   padding: 2px 0 8px;
@@ -5519,11 +5579,15 @@ html[data-handoff] .login-layer[data-show="true"] {
   color: var(--ink);
   letter-spacing: -0.2px;
 }
+.ordpage__head {
+  flex: none;
+  padding: 4px 16px 0;
+}
 .ordpage__scroll {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 4px 16px 44px;
+  padding: 0 16px 44px;
   scrollbar-width: none;
 }
 .ordpage__scroll::-webkit-scrollbar {

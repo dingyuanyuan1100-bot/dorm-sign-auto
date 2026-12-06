@@ -349,7 +349,7 @@ export default function Me({ go, onLogout, onFeedback, onPay, onOrders, payNonce
       )}
 
       {sheet === "about" && (
-        <Sheet title="关于" desc="晚寝自动签到 · 客户端" onClose={() => setSheet(null)}>
+        <Sheet title="关于" onClose={() => setSheet(null)}>
           <div className="detail">
             <div className="detail__row">
               <span>版本</span>

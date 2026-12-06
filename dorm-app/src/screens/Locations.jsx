@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApp } from "../state";
-import { Sheet, Skeleton, EmptyState, ScreenScroll } from "../ui/Chrome";
+import { Sheet, Skeleton, EmptyState } from "../ui/Chrome";
 import { CardPin, MapPin, Plus14 } from "../ui/Icons";
 import { coordText } from "../format";
 
@@ -18,7 +18,8 @@ export default function Locations({ go }) {
   const current = defaultLocation;
   const addRowY = locations.length === 0 ? 392 : CARD_TOP + (locations.length - 1) * CARD_STEP + 108;
 
-  const contentH = Math.max(844, addRowY + 54 + 150);
+  // 列表区从 y=392 开始滚动，内部坐标要减去这段偏移
+  const listH = Math.max(320, addRowY - CARD_TOP + 174);
 
   const openCreate = () => {
     setDraft({ name: "", lat: "", lng: "", address: "", asDefault: locations.length === 0 });
@@ -94,7 +95,7 @@ export default function Locations({ go }) {
 
   return (
     <>
-      <ScreenScroll height={contentH}>
+      <div className="locpage">
       <h1 className="t dis page-title">位置库</h1>
 
       <div className="map">
@@ -124,7 +125,10 @@ export default function Locations({ go }) {
         )}
       </div>
 
-      {boot !== "ready" && <Skeleton rows={2} top={CARD_TOP} height={94} gap={12} />}
+      {/* 标题、地图、「全部位置」标题固定，只有下方列表滚动 */}
+      <div className="locpage__scroll">
+        <div className="locpage__list" style={{ height: listH }}>
+      {boot !== "ready" && <Skeleton rows={2} top={0} height={94} gap={12} />}
 
       {boot === "ready" && locations.length === 0 && (
         <EmptyState
@@ -132,6 +136,7 @@ export default function Locations({ go }) {
           desc="记录宿舍与自习室坐标，签到时会带上"
           action="添加位置"
           onAction={openCreate}
+          top={104}
         />
       )}
 
@@ -139,7 +144,7 @@ export default function Locations({ go }) {
         <div
           key={l.id}
           className="loc"
-          style={{ top: CARD_TOP + i * CARD_STEP }}
+          style={{ top: i * CARD_STEP }}
           role={manage ? "button" : undefined}
           onClick={() => handleCard(l)}
           data-manage={manage}
@@ -165,13 +170,15 @@ export default function Locations({ go }) {
         </div>
       ))}
 
-      <button className="addrow" style={{ top: addRowY }} onClick={openCreate}>
+      <button className="addrow" style={{ top: addRowY - CARD_TOP }} onClick={openCreate}>
         <span className="addrow__box">
           <Plus14 />
         </span>
         <span className="t cn addrow__txt">添加新位置</span>
       </button>
-      </ScreenScroll>
+        </div>
+      </div>
+      </div>
 
       {creating && (
         <Sheet title="添加位置" onClose={() => setCreating(false)}>

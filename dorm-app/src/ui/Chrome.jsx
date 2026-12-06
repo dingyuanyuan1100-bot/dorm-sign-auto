@@ -47,7 +47,10 @@ export function BottomNav({ active, onChange }) {
   );
 }
 
-export function Sheet({ title, desc, onClose, children }) {
+// scroll: 只有这块内容滚动，其余（标题/表单/footer）固定
+// footer: 常驻底部，不随 scroll 滚动
+export function Sheet({ title, desc, onClose, children, scroll, footer }) {
+  const fixed = !!(scroll || footer);
   const [dy, setDy] = useState(0);
 
   useBackClose(true, onClose);
@@ -87,6 +90,7 @@ export function Sheet({ title, desc, onClose, children }) {
         aria-modal="true"
         aria-label={title}
         data-dragging={dy > 0}
+        data-fixed={fixed ? "true" : undefined}
         style={dy ? { transform: `translateY(${dy}px)`, transition: drag.current.on ? "none" : undefined } : undefined}
       >
         <div
@@ -108,6 +112,8 @@ export function Sheet({ title, desc, onClose, children }) {
           </div>
         )}
         {children}
+        {scroll ? <div className="sheet__body">{scroll}</div> : null}
+        {footer ? <div className="sheet__foot">{footer}</div> : null}
       </div>
     </>
   );
