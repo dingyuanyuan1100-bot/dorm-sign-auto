@@ -8,6 +8,7 @@ from app.api.common import register_exception_handlers
 from app.api.v1 import (
     admin_feedback,
     auth,
+    crypto,
     dorm_account,
     feedback,
     location,
@@ -16,6 +17,7 @@ from app.api.v1 import (
     schedule,
 )
 from app.core.config import BASE_DIR, settings
+from app.core.transfer_crypto import TransferDecryptMiddleware
 from app.db.base import Base
 from app.db.session import engine, init_db
 from app.services import scheduler as scheduler_service
@@ -54,6 +56,10 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+# 传输层信封解密：必须先于 CORS 注册，让 CORS 处在外层，
+# 这样解密失败返回的 400 也能带上跨域响应头。
+app.add_middleware(TransferDecryptMiddleware)
+
 if settings.CORS_ORIGINS.strip():
     origins = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
     # 通配 * 时不能带凭证（浏览器规范）；API 使用 Bearer Token，无需 cookie 凭证
@@ -70,6 +76,7 @@ register_exception_handlers(app)
 
 # 路由（前缀已在各 router 中声明，与旧前端路径一致）
 app.include_router(auth.router)
+app.include_router(crypto.router)
 app.include_router(dorm_account.router)
 app.include_router(location.router)
 app.include_router(schedule.router)

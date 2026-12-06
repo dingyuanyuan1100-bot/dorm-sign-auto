@@ -105,6 +105,12 @@ class Settings(BaseSettings):
     APP_SCHEME: str = "dormsign"
     ANDROID_PACKAGE: str = "top.domye.dorm"
 
+    # 传输层信封加密（AES-GCM + RSA-OAEP）
+    # 关闭时中间件完全不介入，所有请求按明文处理（老版本兼容）；
+    # 开启后带 _enc 信封的请求会被解密，明文请求仍照常放行。
+    TRANSFER_ENCRYPT_ENABLED: bool = False
+    TRANSFER_KEY_PATH: str = str(BASE_DIR / "keys" / "transfer_private.pem")
+
     # CORS 白名单（逗号分隔；留空 = 仅同源）
     CORS_ORIGINS: str = ""
 

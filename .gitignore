@@ -32,6 +32,8 @@ dorm-app/android/dorm-release.jks
 *.jks
 *.keystore
 key.properties
+# 传输层信封加密私钥：只存在于服务器与本机，绝不入库
+dorm-sign-auto/keys/
 
 # ===== 数据与历史密钥 =====
 dorm-sign-auto/data/

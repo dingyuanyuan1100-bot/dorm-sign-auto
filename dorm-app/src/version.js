@@ -1,7 +1,7 @@
 
 
-export const APP_VERSION = "2.0.23";
-export const VERSION_CODE = 66;
+export const APP_VERSION = "2.0.24";
+export const VERSION_CODE = 67;
 
 
 export const UPDATE_MANIFEST = "/update/version.json";

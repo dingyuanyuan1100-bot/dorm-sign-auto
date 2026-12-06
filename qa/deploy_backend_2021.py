@@ -39,6 +39,9 @@ BACKEND_FILES = [
     "app/deps.py",
     "app/models/user.py",
     "app/api/v1/auth.py",
+    # 传输层信封加密（2.0.24）
+    "app/core/transfer_crypto.py",
+    "app/api/v1/crypto.py",
     "app/models/pay_order.py",
     "app/crud/pay_order.py",
     "app/crud/sign_log.py",
@@ -50,9 +53,15 @@ BACKEND_FILES = [
     "app/api/v1/log.py",
 ]
 
+# 私钥单独处理：先传密钥、再开开关，避免出现"开了加密却没有私钥"的窗口
+KEY_FILES = [
+    "keys/transfer_private.pem",
+]
+
 # 新接口：必须 200 才算部署成功
 NEW_OK = [
     ("/api/pay/plans", (200,)),
+    ("/api/crypto/pubkey", (200,)),
 ]
 
 # 旧接口：只要不是 5xx 就算「旧的还活着」（401/403/404/422 都是正常业务响应）
@@ -76,6 +85,18 @@ def main() -> None:
         p = os.path.join(SRC, rel)
         if not os.path.exists(p):
             sys.exit("missing local file: " + rel)
+    for rel in KEY_FILES:
+        p = os.path.join(SRC, rel)
+        if not os.path.exists(p):
+            sys.exit("missing local key: " + rel + "（先跑 qa/gen_transfer_key.py）")
+
+    # 本地公钥指纹，用于确认服务器加载的是同一对密钥
+    local_fp = ""
+    pub_path = os.path.join(SRC, "keys", "transfer_public.b64")
+    if os.path.exists(pub_path):
+        import hashlib
+        with open(pub_path, "r", encoding="utf-8") as f:
+            local_fp = hashlib.sha256(base64.b64decode(f.read().strip())).hexdigest()
 
     cli = paramiko.SSHClient()
     cli.set_missing_host_key_policy(paramiko.AutoAddPolicy())
@@ -128,11 +149,17 @@ def main() -> None:
     print("部署前探针:", before)
 
     if not apply:
-        print("\n[预演] 将上传 %d 个文件：" % len(BACKEND_FILES))
+        print("\n[预演] 将上传 %d 个代码文件：" % len(BACKEND_FILES))
         for rel in BACKEND_FILES:
             n = os.path.getsize(os.path.join(SRC, rel))
             print("   %-34s %6d B" % (rel, n))
-        print("\n不动 .env / 不动 version.json / 不传 APK。加 --apply 执行。")
+        print("[预演] 另传 %d 个密钥文件：" % len(KEY_FILES))
+        for rel in KEY_FILES:
+            n = os.path.getsize(os.path.join(SRC, rel))
+            print("   %-34s %6d B" % (rel, n))
+        print("[预演] .env 只 upsert TRANSFER_ENCRYPT_ENABLED=true，其余键不动")
+        print("       本地公钥指纹：%s" % (local_fp[:32] or "(缺失)"))
+        print("\n不传 APK / 不动 version.json。加 --apply 执行。")
         return
 
     backup = "/www/backup/backend-%s.tar.gz" % STAMP
@@ -148,6 +175,23 @@ def main() -> None:
         with open(os.path.join(SRC, rel), "rb") as f:
             put_bytes("%s/%s" % (BACKEND, rel), f.read())
         print("   ↑", rel)
+
+    print("== 2.1) 上传传输加密私钥（600 权限，先于开关）==")
+    run("mkdir -p %s/keys" % BACKEND)
+    for rel in KEY_FILES:
+        with open(os.path.join(SRC, rel), "rb") as f:
+            put_bytes("%s/%s" % (BACKEND, rel), f.read())
+        run("chmod 600 %s/%s" % (BACKEND, rel))
+        print("   ↑", rel)
+
+    print("== 2.2) 开启传输加密开关（.env 仅 upsert 该键）==")
+    print(run(
+        "cd %s && cp -n .env .env.bak.%s 2>/dev/null || true; "
+        "if grep -q '^TRANSFER_ENCRYPT_ENABLED=' .env; then "
+        "  sed -i 's/^TRANSFER_ENCRYPT_ENABLED=.*/TRANSFER_ENCRYPT_ENABLED=true/' .env; "
+        "else echo 'TRANSFER_ENCRYPT_ENABLED=true' >> .env; fi; "
+        "grep '^TRANSFER_ENCRYPT_ENABLED=' .env"
+        % (BACKEND, STAMP)))
 
     print("== 3) 重启并等待就绪 ==")
     print(run("systemctl restart %s; sleep 3; systemctl is-active %s || true" % (SERVICE, SERVICE)))
@@ -181,6 +225,19 @@ def main() -> None:
             print(run("tar xzf %s -C /www/wwwroot && systemctl restart %s && sleep 3" % (backup, SERVICE),
                       quiet=True))
             sys.exit("新接口校验失败，已回滚")
+
+    print("== 4.1) 校验传输加密公钥 ==")
+    pub_out = run("curl -s -m 8 http://127.0.0.1:%d/api/crypto/pubkey" % PORT, quiet=True)
+    if not local_fp:
+        print("  SKIP 本地无公钥文件，无法比对")
+    elif local_fp in pub_out:
+        print("  OK   指纹一致 %s" % local_fp[:32])
+        if '"enabled":true' not in pub_out.replace(" ", ""):
+            print("  WARN 接口返回 enabled=false，检查 .env 是否被覆盖")
+    else:
+        print("  WARN 指纹不一致！前端加密请求会 400 并降级明文（功能可用但未加密）")
+        print("       本地：%s" % local_fp)
+        print("       远端：%s" % pub_out[:300])
 
     print("== 5) 验旧接口（非 5xx 即视为存活）==")
     old = probe(OLD_ALIVE)

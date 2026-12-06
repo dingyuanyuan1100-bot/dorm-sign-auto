@@ -1,6 +1,15 @@
 
 
+import { canEncrypt, sealBody } from "./crypto.js";
+
 const TOKEN_KEY = "dorm.token";
+
+/**
+ * 服务端明确拒绝解密时置位，本进程内不再尝试加密，直接发明文。
+ * 目的是避免"服务端密钥没配好 → 所有人都登不上"的锁死事故。
+ * 只在服务端返回 DECRYPT_FAILED 时触发，不会因普通网络错误降级。
+ */
+let encryptBroken = false;
 
 /** 读 JWT 的 exp（毫秒）；解析不出来返回 0，交给服务端判定 */
 function tokenExpMs(token) {
@@ -132,11 +141,37 @@ export async function warmLink() {
   }
 }
 
-async function request(path, { method = "GET", body, auth = true, timeout = 30000, retries, silent = false } = {}) {
+async function request(
+  path,
+  {
+    method = "GET",
+    body,
+    auth = true,
+    timeout = 30000,
+    retries,
+    silent = false,
+    encrypt = false,
+    _encRetry = false,
+  } = {},
+) {
   const headers = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const token = tokenStore.get();
   if (auth && token) headers.Authorization = `Bearer ${token}`;
+
+  // 敏感写请求走信封加密；加密不可用时退回明文，保证功能不中断
+  let sendBody = body;
+  let usedEnc = false;
+  if (encrypt && body !== undefined && !encryptBroken && !_encRetry && canEncrypt()) {
+    try {
+      sendBody = await sealBody(body);
+      usedEnc = true;
+      headers["X-Transfer-Enc"] = "1";
+    } catch (e) {
+      console.warn("[dorm] 信封加密失败，本次按明文发送", e);
+      sendBody = body;
+    }
+  }
 
   const url = `${API_BASE}${path}`;
   const isWrite = !IDEMPOTENT.has(method.toUpperCase());
@@ -151,7 +186,7 @@ async function request(path, { method = "GET", body, auth = true, timeout = 3000
       res = await fetch(url, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: sendBody === undefined ? undefined : JSON.stringify(sendBody),
         signal: ctrl.signal,
         cache: "no-store",
       });
@@ -191,6 +226,22 @@ async function request(path, { method = "GET", body, auth = true, timeout = 3000
     }
   }
 
+  // 服务端拒绝解密（私钥未配置或已轮换）：降级为明文重试一次，避免功能锁死
+  if (res.status === 400 && payload?.code === "DECRYPT_FAILED" && usedEnc) {
+    console.warn("[dorm] 服务端拒绝解密，后续请求改用明文传输");
+    encryptBroken = true;
+    return request(path, {
+      method,
+      body,
+      auth,
+      timeout,
+      retries,
+      silent,
+      encrypt: false,
+      _encRetry: true,
+    });
+  }
+
   if (res.status === 401) {
     tokenStore.clear();
     onUnauthorized?.();
@@ -218,9 +269,19 @@ async function request(path, { method = "GET", body, auth = true, timeout = 3000
 
 export const authApi = {
   login: (username, password) =>
-    request("/api/auth/login", { method: "POST", body: { username, password }, auth: false }),
+    request("/api/auth/login", {
+      method: "POST",
+      body: { username, password },
+      auth: false,
+      encrypt: true,
+    }),
   register: (username, password) =>
-    request("/api/auth/register", { method: "POST", body: { username, password }, auth: false }),
+    request("/api/auth/register", {
+      method: "POST",
+      body: { username, password },
+      auth: false,
+      encrypt: true,
+    }),
   me: () => request("/api/auth/me"),
   // 返回是否成功通知服务端吊销；网络失败也由调用方清本地，但会给出不同提示
   logout: () =>
@@ -238,12 +299,14 @@ export const recoverApi = {
       body: { student_id, password },
       auth: false,
       timeout: 45000,
+      encrypt: true,
     }),
   reset: (ticket, user_id, password) =>
     request("/api/auth/recover/reset", {
       method: "POST",
       body: { ticket, user_id, password },
       auth: false,
+      encrypt: true,
     }),
 };
 
@@ -251,7 +314,12 @@ export const recoverApi = {
 export const dormApi = {
   get: () => request("/api/dorm-account"),
   bind: (student_id, password, nickname = "") =>
-    request("/api/dorm-account", { method: "PUT", body: { student_id, password, nickname }, timeout: 45000 }),
+    request("/api/dorm-account", {
+      method: "PUT",
+      body: { student_id, password, nickname },
+      timeout: 45000,
+      encrypt: true,
+    }),
   unbind: () => request("/api/dorm-account", { method: "DELETE" }),
 };
 
@@ -296,6 +364,7 @@ export const feedbackApi = {
       method: "POST",
       body: { type, content, images },
       timeout: 45000,
+      encrypt: true,
     }),
   list: () => request("/api/feedback"),
   detail: (id) => request(`/api/feedback/${id}`),
