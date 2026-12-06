@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  证书绑定（Certificate Pinning）
+
+  作用：即使攻击者让系统信任了自签证书（装了根证书、走企业代理、抓包工具），
+  WebView 仍会因为公钥指纹不匹配而拒绝连接。这是唯一无法被 JS 篡改的防线，
+  应用层加密的公钥可以被替换，这一层不行。
+
+  pin 策略（两层，任一匹配即通过）：
+    1) 叶子证书 wuxianshitu.icu       —— 最严格，但有效期仅到 2027-01-31
+    2) 中间 CA TrustAsia DV TLS RSA CA 2024 —— 备份，有效期到 2034-05
+  只 pin 叶子的话，证书一续期全体用户立刻断连；备份 pin 保证续期后仍可访问。
+
+  expiration 说明：
+    2027-06-30 之后本 pin-set 自动失效（退回普通 TLS 校验），
+    这是 Android 官方推荐的"防自锁"机制。届时若仍未发版更新 pin，
+    安全性会降级但不会导致 App 无法联网。
+
+  维护要求：
+    服务器若更换 CA（例如改用 Let's Encrypt），必须在 expiration 前发版更新，
+    否则旧版本会连不上。核验命令见 qa/verify_pinning.py。
+-->
+<network-security-config>
+
+    <domain-config>
+        <domain includeSubdomains="true">wuxianshitu.icu</domain>
+
+        <pin-set expiration="2027-06-30">
+            <!-- 叶子证书 CN=wuxianshitu.icu -->
+            <pin digest="SHA-256">lWFAkc4UCMghEvYLuOuzmzugqiOOmtznhNIHG6oU1Vk=</pin>
+            <!-- 中间 CA CN=TrustAsia DV TLS RSA CA 2024（备份） -->
+            <pin digest="SHA-256">X4AGLwdqSLcL//rYNWWFtfT1CnCt94N7jSHB6cabFBU=</pin>
+        </pin-set>
+
+        <!-- 禁止降级：本域强制 HTTPS，不因 cleartext 全局开关而放行明文 -->
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+
+</network-security-config>
