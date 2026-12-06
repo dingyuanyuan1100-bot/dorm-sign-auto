@@ -11,7 +11,7 @@ import {
   tokenStore,
   warmLink,
 } from "./api";
-import { clearSnooze, currentVersion, fetchLatest, isSnoozed, snooze } from "./update";
+import { clearSnooze, currentVersion, fetchLatest, isNative, isSnoozed, snooze } from "./update";
 
 const AppCtx = createContext(null);
 
@@ -73,6 +73,13 @@ export function AppProvider({ children }) {
   const checkUpdate = useCallback(
     async ({ auto = false } = {}) => {
       if (checkingRef.current) return null;
+
+      // 网页端不做版本校验：网页每次打开都是服务器上的最新构建，
+      // 拿包内版本号去比清单只会重复弹「有新版本」，且点下去要下 APK，属于误伤。
+      if (!isNative()) {
+        if (!auto) pushToast("网页端始终是最新版本", "ok");
+        return null;
+      }
 
       if (auto && updateRef.current) return null;
       checkingRef.current = true;

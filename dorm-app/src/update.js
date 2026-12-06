@@ -17,7 +17,7 @@ const remote = (path) =>
 
 export const manifestUrl = (stamp = Date.now()) => `${remote(UPDATE_MANIFEST)}?t=${stamp}`;
 
-const isNative = () =>
+export const isNative = () =>
   typeof window !== "undefined" &&
   !!window.Capacitor &&
   (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : true);
