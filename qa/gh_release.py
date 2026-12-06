@@ -55,12 +55,13 @@ def ensure_release(tag, name, body):
     if cur:
         print(f"  release {tag} exists (id={cur['id']}), skip create")
         return cur
+    pre = os.environ.get("GH_PRERELEASE", "").strip() == "1"
     st, d = req("POST", f"{API}/repos/{REPO}/releases", {
         "tag_name": tag,
         "name": name,
         "body": body,
         "draft": False,
-        "prerelease": False,
+        "prerelease": pre,
     })
     if st not in (200, 201):
         print(f"  !! create {tag} failed {st}: {d.get('_raw', d)[:300]}")
