@@ -31,7 +31,7 @@ import urllib.request
 
 SERVICE, HOST, VERSION = "dnspod", "dnspod.tencentcloudapi.com", "2021-03-23"
 DEFAULT_ENV = "/etc/letsencrypt/dnspod.env"
-TTL = 600
+TTL = int(os.environ.get("AUTHING_DNS_TTL", "600"))
 
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # 绕本机代理
 
@@ -102,16 +102,17 @@ def describe(domain: str, sub: str, rtype: str, ak: str, sk: str) -> list[dict]:
     return r.get("RecordList") or []
 
 
-def create(domain: str, sub: str, rtype: str, value: str, ak: str, sk: str) -> dict:
+def create(domain: str, sub: str, rtype: str, value: str, ak: str, sk: str, ttl: int) -> dict:
     # 注意：DescribeRecordList 用 Subdomain，Create/ModifyRecord 用 SubDomain，大小写不一致
     return tc3("CreateRecord", {"Domain": domain, "SubDomain": sub, "RecordType": rtype,
-                                "RecordLine": "默认", "Value": value, "TTL": TTL}, ak, sk)
+                                "RecordLine": "默认", "Value": value, "TTL": ttl}, ak, sk)
 
 
-def modify(domain: str, rid: int, sub: str, rtype: str, value: str, ak: str, sk: str) -> dict:
+def modify(domain: str, rid: int, sub: str, rtype: str, value: str, ak: str, sk: str,
+           ttl: int) -> dict:
     return tc3("ModifyRecord", {"Domain": domain, "RecordId": rid, "SubDomain": sub,
                                 "RecordType": rtype, "RecordLine": "默认",
-                                "Value": value, "TTL": TTL}, ak, sk)
+                                "Value": value, "TTL": ttl}, ak, sk)
 
 
 def doh(name: str, rtype: str, want: str, tries: int = 1, gap: int = 10) -> bool:
@@ -136,14 +137,16 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Authing 自定义域名 DNS 记录配置")
     ap.add_argument("--domain", default="wuxianshitu.icu")
     ap.add_argument("--sub", default="auth", help="自定义域名的子域前缀，默认 auth")
+    ap.add_argument("--txt-host", default="", help="覆盖 TXT 主机记录（默认 _authing_verification.<sub>）")
     ap.add_argument("--txt", required=True, help="Authing 给出的 TXT 校验值")
     ap.add_argument("--cname", required=True, help="Authing 给出的 CNAME 目标")
     ap.add_argument("--env-file", default=DEFAULT_ENV)
+    ap.add_argument("--ttl", type=int, default=TTL, help="记录 TTL，验证阶段建议 60")
     ap.add_argument("--apply", action="store_true", help="真正写入（默认只预演）")
     ap.add_argument("--wait", type=int, default=0, help="写入后轮询 DoH 的秒数上限")
     a = ap.parse_args()
 
-    txt_host = "_authing_verification.%s" % a.sub
+    txt_host = a.txt_host or "_authing_verification.%s" % a.sub
     plan = [(txt_host, "TXT", a.txt), (a.sub, "CNAME", a.cname)]
     print("域名 %s   自定义域 %s.%s   模式 %s" % (
         a.domain, a.sub, a.domain, "APPLY" if a.apply else "PLAN(dry-run)"))
@@ -157,7 +160,8 @@ def main() -> int:
             action, rid, cur = "create", None, None
         else:
             recs = describe(a.domain, host, rtype, ak, sk)
-            exact = [r for r in recs if (r.get("Value") or "").strip('"') == value]
+            norm = lambda v: (v or "").strip('"').rstrip(".")
+            exact = [r for r in recs if norm(r.get("Value")) == norm(value)]
             rid = int(recs[0]["RecordId"]) if recs else None
             cur = recs[0].get("Value") if recs else None
             if exact:
@@ -178,8 +182,8 @@ def main() -> int:
         if ak is None:
             print("   !! 缺凭据，无法写入")
             return 2
-        res = (modify(a.domain, rid, host, rtype, value, ak, sk) if action == "modify"
-               else create(a.domain, host, rtype, value, ak, sk))
+        res = (modify(a.domain, rid, host, rtype, value, ak, sk, a.ttl) if action == "modify"
+               else create(a.domain, host, rtype, value, ak, sk, a.ttl))
         if "Error" in res:
             print("   !! 失败：%s %s" % (res["Error"].get("Code"), res["Error"].get("Message")))
             return 1
