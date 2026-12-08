@@ -64,6 +64,9 @@ qa/**/*.jsonl
 qa/**/*.txt
 qa/**/*.html
 qa/assets/
+# 数据库迁移中间产物：含生产数据，绝不入库
+qa/_mysql_import/
+qa/**/*.sql
 dorm-sign-auto/verify_*_out.txt
 dorm-app/.stale/
 docs/*.tmp
