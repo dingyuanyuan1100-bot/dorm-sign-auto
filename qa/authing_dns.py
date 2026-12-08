@@ -103,12 +103,13 @@ def describe(domain: str, sub: str, rtype: str, ak: str, sk: str) -> list[dict]:
 
 
 def create(domain: str, sub: str, rtype: str, value: str, ak: str, sk: str) -> dict:
-    return tc3("CreateRecord", {"Domain": domain, "Subdomain": sub, "RecordType": rtype,
+    # 注意：DescribeRecordList 用 Subdomain，Create/ModifyRecord 用 SubDomain，大小写不一致
+    return tc3("CreateRecord", {"Domain": domain, "SubDomain": sub, "RecordType": rtype,
                                 "RecordLine": "默认", "Value": value, "TTL": TTL}, ak, sk)
 
 
 def modify(domain: str, rid: int, sub: str, rtype: str, value: str, ak: str, sk: str) -> dict:
-    return tc3("ModifyRecord", {"Domain": domain, "RecordId": rid, "Subdomain": sub,
+    return tc3("ModifyRecord", {"Domain": domain, "RecordId": rid, "SubDomain": sub,
                                 "RecordType": rtype, "RecordLine": "默认",
                                 "Value": value, "TTL": TTL}, ak, sk)
 
